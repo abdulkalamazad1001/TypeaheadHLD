@@ -504,5 +504,3 @@ path and re-seed.
 > vs DB-fallback, batched vs per-request — is what generalises. Known limitations
 > (prefix-only matching, single Redis per shard, in-memory buffer) are documented
 > as deliberate trade-offs for the assignment's scope.
-#   T y p e a h e a d H L D  
- 
