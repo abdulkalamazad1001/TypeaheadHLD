@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Typeahead — distributed autocomplete demo</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800;900&family=Space+Mono:wght@400;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --ink: #14181f;
+        --bg: #eef1f6;
+        --card: #ffffff;
+        --muted: #6b7280;
+        --line: #e4e8ef;
+        --blue: #2f6df6;
+        --blue-soft: #e8f0ff;
+        --green: #1e9e6a;
+        --lime: #b8ff3d;
+        --yellow: #ffd23f;
+        --pink: #ff90e8;
+        --shadow: 4px 4px 0 var(--ink);
+        --shadow-sm: 3px 3px 0 var(--ink);
+        --shadow-press: 2px 2px 0 var(--ink);
+        --border: 2px solid var(--ink);
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        color: var(--ink);
+        background-color: var(--bg);
+        background-image: radial-gradient(#d7dde7 1.1px, transparent 1.1px);
+        background-size: 24px 24px;
+        font-family: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
+        display: flex;
+        justify-content: center;
+      }
+      main { width: 100%; max-width: 1040px; padding: 48px 20px 72px; }
+      .mono { font-family: "Space Mono", monospace; }
+
+      /* ---- hero ----------------------------------------------------------- */
+      header { text-align: center; margin-bottom: 26px; }
+      .chip {
+        display: inline-block;
+        font: 700 12px/1 "Space Mono", monospace;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--blue);
+        margin-bottom: 14px;
+      }
+      .chip::before { content: "● "; color: var(--green); }
+      header h1 {
+        margin: 0 auto;
+        max-width: 14ch;
+        font-size: clamp(38px, 7vw, 62px);
+        font-weight: 900;
+        line-height: 0.98;
+        letter-spacing: -0.03em;
+      }
+      header h1 .blue { color: var(--blue); }
+      header p {
+        margin: 16px auto 0;
+        max-width: 48ch;
+        color: var(--muted);
+        font-size: 15px;
+        font-weight: 500;
+      }
+
+      /* ---- tabs ----------------------------------------------------------- */
+      .tabs {
+        display: flex;
+        gap: 6px;
+        justify-content: center;
+        margin: 26px 0 16px;
+      }
+      .tabs button {
+        padding: 9px 18px;
+        font: 800 14px/1 "Archivo", sans-serif;
+        color: var(--ink);
+        background: var(--card);
+        border: var(--border);
+        box-shadow: var(--shadow-press);
+        cursor: pointer;
+        transition: transform 0.06s, box-shadow 0.06s, background 0.1s;
+      }
+      .tabs button:hover { transform: translate(-1px, -1px); box-shadow: var(--shadow-sm); }
+      .tabs button[aria-pressed="true"] {
+        background: var(--blue);
+        color: #fff;
+        transform: translate(-2px, -2px);
+        box-shadow: var(--shadow-sm);
+      }
+
+      /* ---- search --------------------------------------------------------- */
+      .search { position: relative; max-width: 680px; margin: 0 auto; }
+      .bar {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 8px 8px 8px 16px;
+        background: var(--card);
+        border: var(--border);
+        box-shadow: var(--shadow);
+      }
+      .bar:focus-within { box-shadow: 6px 6px 0 var(--ink); }
+      .bar .glass { flex: 0 0 auto; color: var(--muted); font-size: 18px; }
+      #q {
+        flex: 1;
+        min-width: 0;
+        padding: 10px 4px;
+        font: 600 17px/1.2 "Archivo", sans-serif;
+        color: var(--ink);
+        background: transparent;
+        border: none;
+        outline: none;
+      }
+      #q::placeholder { color: #9aa3b2; }
+      #clear {
+        flex: 0 0 auto;
+        display: none;
+        width: 26px; height: 26px;
+        font-size: 14px; line-height: 1;
+        color: var(--muted);
+        background: var(--bg);
+        border: var(--border);
+        border-radius: 50%;
+        cursor: pointer;
+      }
+      #clear.on { display: block; }
+      #search-btn {
+        flex: 0 0 auto;
+        padding: 11px 20px;
+        font: 800 14px/1 "Archivo", sans-serif;
+        color: #fff;
+        background: var(--blue);
+        border: var(--border);
+        box-shadow: var(--shadow-press);
+        cursor: pointer;
+        transition: transform 0.06s, box-shadow 0.06s, filter 0.1s;
+      }
+      #search-btn:hover { filter: brightness(1.08); }
+      #search-btn:active { transform: translate(2px, 2px); box-shadow: none; }
+      .spinner {
+        position: absolute; right: 132px; top: 21px;
+        width: 16px; height: 16px;
+        background: var(--lime);
+        border: 2px solid var(--ink);
+        animation: spin 0.5s steps(8) infinite;
+        display: none;
+      }
+      .spinner.on { display: block; }
+      @keyframes spin { to { transform: rotate(360deg); } }
+
+      #suggestions {
+        position: absolute;
+        z-index: 20;
+        left: 0; right: 0;
+        margin: 10px 0 0;
+        padding: 6px;
+        list-style: none;
+        background: var(--card);
+        border: var(--border);
+        box-shadow: var(--shadow);
+      }
+      #suggestions:empty { display: none; }
+      #suggestions li {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 12px;
+        font-size: 15px;
+        font-weight: 600;
+        border-radius: 2px;
+        cursor: pointer;
+      }
+      #suggestions li:hover,
+      #suggestions li[aria-selected="true"] { background: var(--blue-soft); }
+      #suggestions li .ico { color: var(--blue); font-weight: 900; }
+      #suggestions li mark { background: var(--yellow); color: var(--ink); font-weight: 800; }
+
+      .status {
+        text-align: center;
+        margin-top: 14px;
+        min-height: 18px;
+        font: 700 13px/1.4 "Archivo", sans-serif;
+        color: var(--green);
+      }
+
+      /* ---- dashboard grid ------------------------------------------------- */
+      .grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 18px;
+        margin-top: 24px;
+      }
+      .panel {
+        background: var(--card);
+        border: var(--border);
+        box-shadow: var(--shadow);
+        padding: 18px;
+      }
+      .panel .eyebrow {
+        font: 700 11px/1 "Space Mono", monospace;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--blue);
+      }
+      .panel .ptitle {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin: 6px 0 14px;
+        font-size: 17px;
+        font-weight: 800;
+      }
+      .live {
+        font: 700 10px/1 "Space Mono", monospace;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--green);
+        background: #e7f7ef;
+        border: 1.5px solid var(--green);
+        padding: 4px 8px;
+      }
+      .icon-btn {
+        width: 28px; height: 28px;
+        font-size: 13px;
+        background: var(--card);
+        border: var(--border);
+        box-shadow: var(--shadow-press);
+        cursor: pointer;
+      }
+      .icon-btn:active { transform: translate(2px, 2px); box-shadow: none; }
+
+      /* trending list */
+      #trending { list-style: none; margin: 0; padding: 0; }
+      #trending li {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 4px;
+        border-bottom: 1.5px solid var(--line);
+        cursor: pointer;
+      }
+      #trending li:last-child { border-bottom: none; }
+      #trending li:hover { background: var(--blue-soft); }
+      #trending .rank { font: 700 12px/1 "Space Mono", monospace; color: var(--muted); width: 22px; }
+      #trending .q { font-weight: 700; font-size: 15px; }
+      #trending .score { margin-left: auto; font: 700 13px/1 "Space Mono", monospace; color: var(--green); }
+      #trending .empty { color: var(--muted); font-size: 14px; padding: 8px 4px; }
+
+      /* metric cards */
+      .metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+      .metric {
+        padding: 14px;
+        background: #fbfcfe;
+        border: 1.5px solid var(--line);
+        border-radius: 4px;
+      }
+      .metric .k { font: 700 12px/1 "Space Mono", monospace; color: var(--muted); }
+      .metric .v { margin: 8px 0 2px; font-size: 28px; font-weight: 900; letter-spacing: -0.02em; }
+      .metric .u { font-size: 12px; color: var(--muted); font-weight: 600; }
+      .metric.hot { border-color: var(--ink); box-shadow: var(--shadow-press); }
+
+      /* ---- hash ring ------------------------------------------------------ */
+      .ring-panel { margin-top: 18px; }
+      .ring-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 14px;
+      }
+      .route {
+        font: 700 13px/1 "Space Mono", monospace;
+        color: var(--muted);
+      }
+      .route b { color: var(--ink); }
+      .route .hit { color: var(--green); }
+      .route .miss { color: #d6492f; }
+      .ring {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: 12px;
+      }
+      .node {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px;
+        background: #fbfcfe;
+        border: 1.5px solid var(--line);
+        border-radius: 4px;
+        transition: transform 0.1s, box-shadow 0.1s, border-color 0.1s;
+      }
+      .node.active {
+        background: var(--blue-soft);
+        border: var(--border);
+        box-shadow: var(--shadow-press);
+        transform: translate(-2px, -2px);
+      }
+      .node .badge {
+        flex: 0 0 auto;
+        width: 38px; height: 38px;
+        display: grid; place-items: center;
+        font: 900 14px/1 "Archivo", sans-serif;
+        background: var(--ink);
+        color: #fff;
+        border-radius: 4px;
+      }
+      .node.active .badge { background: var(--blue); }
+      .node .nm { font-weight: 800; font-size: 14px; }
+      .node .ns { font: 700 12px/1.4 "Space Mono", monospace; color: var(--muted); }
+
+      footer {
+        margin-top: 40px;
+        text-align: center;
+        font: 700 12px/1.6 "Space Mono", monospace;
+        color: var(--muted);
+      }
+      footer .who { color: var(--ink); }
+
+      @media (max-width: 760px) {
+        .grid { grid-template-columns: 1fr; }
+        .spinner { right: 124px; }
+      }
+      @media (max-width: 460px) {
+        #search-btn { padding: 11px 14px; }
+        .spinner { display: none !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="chip mono">Sharded Autocomplete Engine</div>
+        <h1>Answers before you <span class="blue">finish the word.</span></h1>
+        <p>
+          Popularity- and recency-ranked suggestions from a sharded,
+          consistent-hash Redis cache — sub-millisecond reads, with search
+          counts batched quietly into Postgres.
+        </p>
+      </header>
+
+      <!-- §7: Popular = all-time count · Trending = recency-aware (same /suggest API) -->
+      <div class="tabs" role="group" aria-label="Ranking mode">
+        <button id="tab-popular" data-rank="basic" aria-pressed="true">Popular</button>
+        <button id="tab-trending" data-rank="recency" aria-pressed="false">Trending</button>
+      </div>
+
+      <div class="search">
+        <div class="bar">
+          <span class="glass" aria-hidden="true">⌕</span>
+          <input
+            id="q"
+            type="text"
+            placeholder="Start typing a search…"
+            autocomplete="off"
+            spellcheck="false"
+            aria-label="Search"
+          />
+          <button id="clear" type="button" title="Clear" aria-label="Clear">✕</button>
+          <button id="search-btn" type="button">Search</button>
+        </div>
+        <div class="spinner" id="spinner" aria-hidden="true"></div>
+        <ul id="suggestions" role="listbox"></ul>
+      </div>
+      <div class="status" id="status" role="status" aria-live="polite"></div>
+
+      <div class="grid">
+        <!-- Live trending -->
+        <section class="panel">
+          <div class="eyebrow">Live Signal</div>
+          <div class="ptitle">
+            Trending now
+            <button class="icon-btn" id="refresh-trending" title="Refresh">⟳</button>
+          </div>
+          <ol id="trending"><li class="empty">No searches yet — submit one below.</li></ol>
+        </section>
+
+        <!-- Observability -->
+        <section class="panel">
+          <div class="eyebrow">Observability</div>
+          <div class="ptitle">System pulse <span class="live">Live</span></div>
+          <div class="metrics">
+            <div class="metric hot">
+              <div class="k">p95 latency</div>
+              <div class="v" id="m-p95">—</div>
+              <div class="u">ms · server-side /suggest</div>
+            </div>
+            <div class="metric">
+              <div class="k">Cache hit rate</div>
+              <div class="v" id="m-hitrate">—</div>
+              <div class="u" id="m-hitrate-sub">across nodes</div>
+            </div>
+            <div class="metric">
+              <div class="k">Writes reduced</div>
+              <div class="v" id="m-writes">—</div>
+              <div class="u">searches per DB txn (§8)</div>
+            </div>
+            <div class="metric">
+              <div class="k">Dataset rows</div>
+              <div class="v" id="m-rows">—</div>
+              <div class="u">queries in Postgres</div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Consistent hash ring -->
+      <section class="panel ring-panel">
+        <div class="ring-head">
+          <div>
+            <div class="eyebrow">Consistent Hash Ring</div>
+            <div class="ptitle" style="margin-bottom: 0">Cache routing</div>
+          </div>
+          <div class="route" id="route-line">type a query to see routing…</div>
+        </div>
+        <div class="ring" id="ring"></div>
+      </section>
+
+      <footer>
+        Build a Search Typeahead System ·
+        <span class="who">Abdul Kalam Azad · 24BCS10053</span>
+      </footer>
+    </main>
+
+    <script src="./script.js"></script>
+  </body>
+</html>
